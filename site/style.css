@@ -486,3 +486,86 @@ dialog { padding: 24px; }
 .marker-ink-under { z-index:-1; }
 .marker-ink-over { z-index:10; }
 .vocab-context { margin:6px 0 0; }
+
+/* White glass. Keep reading surfaces opaque and blur only floating controls. */
+:root {
+ --font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+ --glass:rgba(255,255,255,.86);
+ --edge:rgba(25,41,71,.09);
+ --lift:0 2px 5px #17284106,0 10px 32px #1728410c;
+ --brand-action:#0066d6;
+ --brand-action-hover:#0056b8;
+ --brand-accent:var(--blue);
+ --menu-bg:var(--glass);
+ --menu-hover:var(--hover);
+}
+:root:not([data-theme=dark]):not(.low-vision) {
+ --ink:#191a20; --paper:#fff; --sheet:#f5f6f9; --muted:#626672; --faint:#696e7b;
+ --line:#e4e6ec; --hover:#eef3fa; --blue:#06c; --rule:var(--blue);
+}
+:root[data-theme=dark] {
+ --glass:rgba(31,35,44,.94); --edge:#ffffff26; --menu-hover:var(--hover);
+ --menu-bg:var(--glass); --lift:0 6px 24px #0003;
+}
+body {font-family:var(--font-family);font-variant-numeric:tabular-nums}
+#main-content .topbar {background:var(--glass);border-bottom:1px solid var(--edge);-webkit-backdrop-filter:blur(24px) saturate(155%);backdrop-filter:blur(24px) saturate(155%);--header-control-size:44px}
+#sidebar-toggle,.command-shell,.corner-menu .sidebar,.command-results {
+ background:var(--glass);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge),var(--lift);
+ -webkit-backdrop-filter:blur(28px) saturate(165%);backdrop-filter:blur(28px) saturate(165%);
+}
+#sidebar-toggle,.command-shell {height:44px;border-radius:99px}
+#sidebar-toggle[aria-expanded=true]{box-shadow:none}
+.command-trigger {padding-inline:16px}
+.command-results,.corner-menu .sidebar {border-radius:26px}
+.corner-menu .sidebar :is(.nav-item,.nav-icon,.nav-name,.nav-item b,.workspace,.workspace strong,.sidebar-course,.sidebar-course small,.privacy,.sidebar-section-label) {color:var(--ink)}
+.corner-menu .sidebar .nav-item {min-height:44px;border-radius:15px}
+.corner-menu .sidebar .nav-item:hover {background:var(--hover)}
+.corner-menu .sidebar .nav-item.active {background:var(--hover);color:var(--blue)}
+.corner-menu .sidebar .nav-item.active :is(.nav-name,.nav-icon){color:inherit}
+.corner-menu .sidebar .sidebar-course {border-color:var(--line)}
+.corner-menu .sidebar :focus-visible {outline-color:var(--blue)}
+#main-content .content:has(#home-view:not([hidden])) {max-width:920px;margin-inline:auto;padding-top:clamp(34px,6vh,78px)}
+.greeting h1 {letter-spacing:-.035em;font-weight:700;line-height:1.12;text-wrap:balance}
+.content:has(#home-view:not([hidden])) .greeting h1 {font-size:clamp(29px,3.55vw,47px);max-width:30ch}
+.greeting #page-icon {display:grid;place-items:center;width:60px;height:60px;border-radius:19px;background:var(--sheet);margin-bottom:20px}
+#home-view .section-heading {border:none;margin-bottom:12px}
+#home-view .section-heading h2 {font-size:21px;font-weight:650;letter-spacing:-.025em;text-transform:none;color:var(--ink)}
+#home-view .page-links {display:grid;gap:0;padding:5px;background:var(--paper);border:1px solid var(--edge);border-radius:28px;box-shadow:var(--lift)}
+#home-view .page-link {position:relative;grid-template-columns:40px minmax(0,1fr) auto 16px;min-height:74px;padding:12px 18px;gap:14px;border:0;border-radius:22px;font-size:17px;font-weight:550;letter-spacing:-.015em;color:var(--ink);background:transparent}
+#home-view .page-link+.page-link:before {content:"";position:absolute;inset:0 18px auto 72px;height:1px;background:var(--line)}
+#home-view .page-link:is(:hover,:focus-visible) {background:var(--sheet)}
+#home-view .page-link:active {background:var(--hover)}
+#home-view .page-link-icon {display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:linear-gradient(155deg,#399eff,#0064db);color:white;box-shadow:inset 0 1px 2px #ffffff50}
+#home-view [data-open-page=formation] .page-link-icon {background:linear-gradient(155deg,#ffb43c,#f57809)}
+#home-view [data-open-page=trainer] .page-link-icon {background:linear-gradient(155deg,#42d692,#099960)}
+#home-view [data-open-page=russia] .page-link-icon {background:linear-gradient(155deg,#ff7389,#e92c50)}
+#home-view .page-link-icon svg {width:23px;height:23px;color:inherit}
+#home-view .page-link small {font-size:14px;font-weight:400;color:var(--muted)}
+#home-view .page-link>svg {color:var(--faint)}
+:is(#main-content,#trainer) .button {border-radius:24px;min-height:44px;padding-inline:18px;font-weight:600}
+:is(#main-content,#trainer) :is(.search-input,.answer,.trainer-choice,.quiz-length-option,select) {border-radius:16px;min-height:44px}
+:is(#main-content,#trainer) :is(.topic,.setting-row,.vocab-card){border-radius:16px}
+dialog#trainer,dialog {border-radius:28px;box-shadow:var(--lift);border-color:var(--edge)}
+dialog::backdrop {background:#121a303b;backdrop-filter:blur(8px)}
+@media(max-width:600px){
+ #main-content .content {padding-inline:16px}
+ #home-view .page-link {grid-template-columns:36px minmax(0,1fr) 16px;gap:2px 12px;padding:12px;min-height:72px;font-size:16px}
+ #home-view .page-link-icon {grid-row:1/3;width:36px;height:36px;border-radius:11px}
+ #home-view .page-link>svg {grid-area:1/3/3/4}
+ #home-view .page-link small {grid-area:2/2;max-width:none;font-size:13px}
+ #home-view .page-link+.page-link:before {left:60px}
+ #main-content input {font-size:max(16px,1em)}
+}
+@media(prefers-reduced-transparency:reduce){:root,:root[data-theme=dark]{--glass:var(--paper)}}
+:root.low-vision {--glass:var(--paper);--edge:var(--line)}
+#home-view .page-link>span:nth-child(2){text-decoration:none}
+@media(max-width:600px){
+ .content:has(#home-view:not([hidden])) .greeting h1 {text-wrap:pretty;letter-spacing:-.028em}
+ #home-view .page-link small {margin-left:0;text-align:left}
+ #home-view .button.dark {width:100%;min-height:50px}
+}
+/* Avoid a nested backdrop root under the expanded sheets. */
+#main-content .topbar:has(#sidebar-toggle[aria-expanded=true],.command-search.is-open) {
+ background:var(--paper);-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.corner-menu .sidebar,.command-results {background:color-mix(in srgb,var(--paper) 75%,var(--glass))}
