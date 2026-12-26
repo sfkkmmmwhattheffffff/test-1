@@ -21,7 +21,7 @@ function topicProgress(c){
  const correct=new Set(topicRetry(c)??activeLearned().map(word=>word.id));
  return c.tasks.filter(task=>correct.has(task.id)).length;
 }
-function save(){try{localStorage.setItem(SlovoContent.preview?'slovo-preview-progress-v1':'slovo-oge-v1',JSON.stringify(state))}catch{storageFailed=true}renderStats()}
+function save(){if(slovoAccount.login){saveAccountProgress();return}try{localStorage.setItem(SlovoContent.preview?'slovo-preview-progress-v1':'slovo-oge-v1',JSON.stringify(state))}catch{storageFailed=true}}
 function award(t,c){
  const retry=topicRetry(c);
  if(retry&&!retry.includes(t.id))retry.push(t.id);
@@ -81,24 +81,9 @@ function bindTopics(){
  document.querySelectorAll('[data-study-topic]').forEach(b=>b.onclick=()=>openVocabularyModes(Number(b.dataset.studyTopic)));
  document.querySelectorAll('[data-retry-topic]').forEach(b=>b.onclick=()=>restartTopic(Number(b.dataset.retryTopic)));
 }
-function completedVocabularyTopics(){
- const known=new Set(activeLearned().map(word=>word.id));
- return vocabulary.filter(chapter=>chapter.tasks.length&&chapter.tasks.every(task=>known.has(task.id)));
-}
-function renderDictionary(){
- const completed=completedVocabularyTopics();
- $('#secondary-view').innerHTML=completed.length?`<div class="word-list">${completed.map(chapter=>`
-  <button class="vocab-card" type="button" data-dictionary-topic="${chapters.indexOf(chapter)}">
-   <h3><span aria-hidden="true">${vocabularyTopicEmoji[chapter.topicNumber]??'📚'}</span> ${esc(preferences.language==='en'&&chapter.titleEn?chapter.titleEn:chapter.title)}</h3>
-   <small>${tr('Всего терминов','Total terms')}: ${chapter.tasks.length}</small>
-  </button>`).join('')}</div>`:`<p>${tr('Пройденных тем пока нет.','No completed topics yet.')}</p>`;
- document.querySelectorAll('[data-dictionary-topic]').forEach(button=>{
-  button.onclick=()=>viewVocabulary(Number(button.dataset.dictionaryTopic),'words');
- });
-}
 const defaultVocabularyBatch=20;
 let vocabularyBackPage='vocabulary';
-function renderStats(){$('#word-count').textContent=completedVocabularyTopics().length}
+
 function shuffle(items){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function chooseQuizLength(topic){const c=chapters[topic];session={mode:'length',topic};$('#trainer').classList.remove('wide-trainer');$('#session-label').textContent=tr('ПРОВЕРИТЬ СЕБЯ','CHECK YOURSELF')+' ('+(preferences.language==='en'?(interfaceEnglish[c.title]||c.title):c.title)+')';setSessionProgress(0);$('#exercise').innerHTML=`<div class="quiz-length-heading"><h2>${tr('Сколько слов потренируем?','How many words would you like to practise?')}</h2><p>${tr('Выбери длину этой тренировки.','Choose the length of this session.')}</p></div><div class="quiz-length-options">${[[String(defaultVocabularyBatch),tr('20 слов','20 words'),tr('По умолчанию','Default')],['6',tr('6 слов','6 words'),tr('Короткая тренировка','A short session')],['50',tr('50 слов','50 words'),tr('Большая тренировка','A longer session')],['all',tr('Все слова','All words'),tr('Весь набор: ','The whole set: ')+c.tasks.length]].map(([value,label,description])=>`<button class="quiz-length-option" data-quiz-size="${value}"><strong>${label}</strong><small>${description}</small></button>`).join('')}</div><p class="feature-note">${tr('В коротких тренировках сначала идут слова без правильного ответа. «Все слова» включает весь набор, даже слова, на которые ты уже отвечала верно.','Shorter sessions prioritise words not yet answered correctly. All words includes the whole set, even words you have answered correctly before.')}</p>`;document.querySelectorAll('[data-quiz-size]').forEach(b=>b.onclick=()=>start(topic,false,b.dataset.quizSize==='all'?'all':Number(b.dataset.quizSize)));if(!$('#trainer').open)$('#trainer').showModal();$('[data-quiz-size="20"]').focus()}
 function start(topic=0,review=false,size=defaultVocabularyBatch){const c=chapters[topic];let tasks=c.tasks;const limit=[6,defaultVocabularyBatch,50,'all'].includes(size)?size:defaultVocabularyBatch;if(c.kind==='vocab'){if(limit==='all')tasks=[...c.tasks];else{const knownIds=new Set(topicRetry(c)??state.learned.map(w=>w.id)),pending=tasks.filter(t=>!knownIds.has(t.id)),known=tasks.filter(t=>knownIds.has(t.id));tasks=(review||!pending.length?shuffle(tasks):[...pending,...known]).slice(0,limit)}}session={topic,tasks,index:0,correct:0,answered:false,used:[],review,limit};if(!$('#trainer').open)$('#trainer').showModal();if(c.passage)$('#trainer').classList.add('wide-trainer');if(c.block)renderFormationBlock();else renderExercise()}
@@ -256,19 +241,19 @@ function viewVocabulary(i,backPage='vocabulary'){
  $('#chapter-formation').onclick=()=>start(chapters.findIndex(chapter=>chapter.block&&chapter.topicNumber===c.topicNumber));
 }
 function renderLibrary(kind){const list=chapters.filter(c=>c.kind===kind);$('#secondary-view').innerHTML=`<p class="route-intro">${kind==='vocab'?`${vocabulary.length} ${tr('тем','topics')} (${vocabulary.reduce((n,c)=>n+c.tasks.length,0)} ${tr('терминов','terms')})`:'13 новых текстов по темам Quizlet и дополнительная тренировка из материалов Елизаветы. Новые тексты: 6 пропусков, без вариантов ответа.'}</p><label class="search-label" for="topic-search">Найти тему</label><input class="search-input" id="topic-search" type="search" placeholder="Название темы"><div class="topic-list" id="library-topics"></div>`;function update(){const q=$('#topic-search').value.trim().toLowerCase(),filtered=list.filter(c=>(c.title+' '+c.subtitle+' '+c.source).toLowerCase().includes(q));$('#library-topics').innerHTML=topicCards(filtered,kind==='vocab')||'<p>Темы не найдены.</p>';bindTopics()}update();$('#topic-search').oninput=update}
-const emptyPages=new Set(['grammar-trainer','mocks','forecast','path','achievements']);
-function showPage(page,keepChapter=false){setSidebarOpen(false);currentPage=page;if(!keepChapter)selectedChapter=null;const names={...Object.fromEntries(Object.entries(featurePages).map(([key,value])=>[key,value.ru])),russia:'Russia in English',home:'Обзор',words:'Мой словарь',vocabulary:'Лексика',formation:'Словообразование',path:'Мой маршрут',achievements:'Достижения'};$('.breadcrumb strong').textContent=names[page];$('#page-icon').textContent={...Object.fromEntries(Object.entries(featurePages).map(([key,value])=>[key,value.icon])),home:'📖',vocabulary:'📚',formation:'✏️',russia:'🇷🇺',words:'🗂️',path:'🧭',achievements:'🏅'}[page];document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#home-view').hidden=page!=='home';$('#secondary-view').hidden=page==='home';$('#page-title').innerHTML=page==='home'?'Привет, это Слово — платформа для подготовки к ОГЭ по английскому языку.':names[page];
+const emptyPages=new Set(['mistakes','grammar-trainer','mocks','forecast']);
+function showPage(page,keepChapter=false){setSidebarOpen(false);currentPage=page;if(!keepChapter)selectedChapter=null;const names={...Object.fromEntries(Object.entries(featurePages).map(([key,value])=>[key,value.ru])),russia:'Russia in English',home:'Обзор',today:'Задачи на сегодня',memorize:'Запоминание',mistakes:'Самые частые ошибки',vocabulary:'Лексика',formation:'Словообразование'};$('.breadcrumb strong').textContent=names[page];$('#page-icon').textContent={...Object.fromEntries(Object.entries(featurePages).map(([key,value])=>[key,value.icon])),home:'📖',vocabulary:'📚',formation:'✏️',russia:'🇷🇺',today:'📅',memorize:'🧠',mistakes:'📝'}[page];document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#home-view').hidden=page!=='home';$('#secondary-view').hidden=page==='home';$('#page-title').innerHTML=page==='home'?'Привет, это Слово — платформа для подготовки к ОГЭ по английскому языку.':names[page];
 const isEmpty=emptyPages.has(page);
 if(!isEmpty){
 if(contentPage(page)&&!contentPage(page).builtin)$('#secondary-view').innerHTML='';
 if(featurePages[page])renderFeaturePage(page);
 if(page==='russia')$('#secondary-view').innerHTML='<div class="empty-state"><span class="result-icon" aria-hidden="true">⌑</span><h2>Материалы появятся здесь</h2><p>Раздел пока пуст.</p></div>';
 if(page==='vocabulary')renderLibrary('vocab');if(page==='formation')renderLibrary('formation');
-if(page==='words')renderDictionary();
-if(page==='path'){$('#secondary-view').innerHTML=`<div class="module-links"><button class="button dark" data-go="vocabulary">Лексика (13 тем)</button><button class="button light" data-go="formation">Словообразование (13 текстов)</button></div><h2>Грамматика и чтение</h2><div class="topic-list">${topicCards(chapters.filter(c=>c.kind==='grammar'||c.kind==='reading'))}</div>`;document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>showPage(b.dataset.go));bindTopics()}
-if(page==='achievements')$('#secondary-view').innerHTML=`<div class="achievement-grid">${[['✦','Первый ответ',1],['✳','Хорошее начало',6],['⚑','Весь маршрут',total]].map(([icon,title,n])=>`<div class="achievement ${activeLearned().length<n?'locked':''}"><span>${icon}</span><h3>${title}</h3><p>Верных ответов впервые: ${n}</p><small>${activeLearned().length>=n?'Получено ✓':`${activeLearned().length} / ${n}`}</small></div>`).join('')}</div>`;
+if(page==='today'||page==='memorize')renderDailyPlan(page==='memorize');
+
+
 }
-renderStats();
+
 applyContentPage(page);
 if(isEmpty)$('#secondary-view').innerHTML='<p data-no-translate>раздел пока пуст :(</p>';
 }
@@ -365,8 +350,11 @@ document.addEventListener('keydown', event => {
 sidebar.addEventListener('click', event => {
  if (event.target.closest('[data-page], #workspace-home')) sidebarToggle.focus();
 });
+function bootSlovo(){
 $('#workspace-home').onclick=()=>showPage('home');setSidebarOpen(false);
 document.querySelectorAll('[data-page],[data-open-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page||b.dataset.openPage));$('#close-trainer').onclick=closeTraining;$('#trainer').addEventListener('cancel',event=>{event.preventDefault();closeTraining()});showPage(previewInitialPage());
 if(SlovoContent.preview){const lessonId=new URLSearchParams(location.search).get('lesson');const i=chapters.findIndex(c=>c.id===lessonId);if(i>=0){if(chapters[i].kind==='vocab')viewVocabulary(i);else start(i)}}
 startInterfaceTranslation();
-
+}
+if(slovoAccount.enabled)loadSlovoAccount().then(bootSlovo);
+else bootSlovo();

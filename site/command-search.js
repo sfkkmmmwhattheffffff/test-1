@@ -12,16 +12,14 @@
  const caps = trigger.querySelectorAll('kbd');
  const mac = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform ?? navigator.platform);
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
- const press = {stiffness:520,damping:34,mass:.6};
  const expansion = {stiffness:300,damping:28,mass:1};
  const swap = {duration:180,easing:'cubic-bezier(.23,1,.32,1)'};
  const fold = value => value.toLocaleLowerCase().replaceAll('ё','е').trim();
- let layoutMotion, pressMotion;
+ let layoutMotion;
 
  caps[0].textContent = mac ? '⌘' : 'Ctrl';
  trigger.setAttribute('aria-keyshortcuts', mac ? 'Meta+K' : 'Control+K');
 
- // The same damped oscillator drives both the shell width and its press scale.
  function spring(element, property, from, to, physics, unit) {
   if (reduced.matches || !element.animate || from === to) return;
   const decay = physics.damping / (2 * physics.mass);
@@ -38,14 +36,7 @@
   return element.animate(frames, {duration:(frames.length-1)*1000/60, easing:'linear'});
  }
 
- function setPressed(active){
-  const current = parseFloat(getComputedStyle(shell).scale) || 1;
-  const target = active && !reduced.matches ? .97 : 1;
-  if (Number(shell.style.scale || 1) === target) return;
-  pressMotion?.cancel();
-  shell.style.scale = target;
-  pressMotion = spring(shell,'scale',current,target,press,'');
- }
+
 
  const clear = {opacity:1,filter:'blur(0px)'};
  const blurred = {opacity:0,filter:'blur(4px)'};
@@ -139,8 +130,6 @@
  }
 
  trigger.onclick=()=>setOpen(true);
- trigger.onpointerdown=()=>setPressed(true);
- for(const type of ['pointerup','pointerleave','pointercancel'])trigger.addEventListener(type,()=>setPressed(false));
  input.oninput=renderResults;
  form.onsubmit=event=>{event.preventDefault();results.querySelector('button')?.click()};
  host.addEventListener('focusout',()=>{
@@ -164,25 +153,9 @@
   if(document.querySelector('dialog[open]')||host.classList.contains('is-open'))return;
   const modifier=mac?event.metaKey:event.ctrlKey;
   const key=event.code==='KeyK'||event.key.toLowerCase()==='k';
-  caps[0].toggleAttribute('data-on',modifier);
-  caps[1].toggleAttribute('data-on',key);
-  setPressed(modifier||key);
   if(modifier&&key&&!event.altKey&&!event.shiftKey&&!event.repeat){
    event.preventDefault();
-   caps[1].dataset.on='';
-   setPressed(true);
    setOpen(true);
   }
  });
- function release(){
-  caps.forEach(cap=>delete cap.dataset.on);
-  setPressed(false);
- }
- window.addEventListener('keyup',event=>{
-  const modifier=mac?event.metaKey:event.ctrlKey;
-  caps[0].toggleAttribute('data-on',modifier);
-  caps[1].removeAttribute('data-on');
-  setPressed(modifier);
- });
- window.addEventListener('blur',release);
 })();

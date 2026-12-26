@@ -215,6 +215,10 @@ function startVocabularyReview(topic){
 }
 
 function renderVocabularyReview(){
+ if(session.daily){
+  if(session.index>=session.tasks.length)return closeTraining();
+  session.topic=session.daily[session.index];
+ }
  const {topic,tasks,index,flipped}=session;
  const task=tasks[index], title=vocabularyModeName('review');
  if(!task){
@@ -233,7 +237,9 @@ function renderVocabularyReview(){
  document.querySelectorAll('[data-review-minutes]').forEach(button=>button.onclick=()=>{
   const id=chapters[topic].id;
   const schedule=state.vocabularyReviews?.[id]??{};
-  schedule[task.id]=Date.now()+Number(button.dataset.reviewMinutes)*60000;
+  const rating=Number(button.dataset.reviewMinutes);
+  schedule[task.id]=nextReview(task.id,id,rating);
+  if(rating>=1440)award(task,chapters[topic]);
   state.vocabularyReviews={...state.vocabularyReviews,[id]:schedule};
   save();
   session.index++;

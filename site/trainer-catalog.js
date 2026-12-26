@@ -26,18 +26,71 @@ function availableTrainerExercises(type,topic){
  return chapters.map(trainerExerciseMetadata).filter(exercise=>
   exercise&&(!type||exercise.type===type)&&(!topic||topic==='all'||exercise.topics.includes(Number(topic))));
 }
-let trainerSelection={route:'type',type:null,topic:null};
-function taskTrainerPage(){const selection=trainerSelection,selectedType=ogeTaskTypes.find(t=>t.id===selection.type);$('#secondary-view').innerHTML=`<div class="trainer-routes" role="group" aria-label="${tr('Порядок выбора','Selection order')}"><button class="button ${selection.route==='type'?'dark':'light'}" id="trainer-by-type" aria-pressed="${selection.route==='type'}">${tr('По типу задания','By task type')}</button><button class="button ${selection.route==='topic'?'dark':'light'}" id="trainer-by-topic" aria-pressed="${selection.route==='topic'}">${tr('По теме','By topic')}</button></div><div id="trainer-steps" class="trainer-steps"></div><div id="trainer-content"></div><div class="trainer-source"><p>${tr('Форматы соответствуют демоверсиям ФИПИ ОГЭ-2027. В тренажёре устные задания обозначены №36–38, в демоверсии ФИПИ — №1–3. Упражнения на платформе — авторские тренировочные; наличие типа в каталоге не означает, что для него уже добавлены материалы.','Formats follow the FIPI OGE 2027 sample papers. The trainer labels oral tasks 36–38; FIPI labels them 1–3. Platform exercises are original practice. A listed task type may not have materials yet.')}</p><a href="https://fipi.ru/oge/demoversii-specifikacii-kodifikatory" target="_blank" rel="noopener noreferrer">${tr('Документы ФИПИ ↗','FIPI documents ↗')}</a></div>`;
-function reset(route){trainerSelection={route,type:null,topic:null};taskTrainerPage()}
-$('#trainer-by-type').onclick=()=>reset('type');$('#trainer-by-topic').onclick=()=>reset('topic');
-const chooseType=id=>{selection.type=id;taskTrainerPage()},chooseTopic=id=>{selection.topic=id;taskTrainerPage()};
-const typeStep=`<button class="text-button" id="trainer-step-type">${selectedType?esc(trainerTypeLabel(selectedType)):tr('Тип задания','Task type')}</button>`;
-const topicStep=`<button class="text-button" id="trainer-step-topic">${selection.topic?esc(trainerTopicLabel(selection.topic)):tr('Тема','Topic')}</button>`;
-$('#trainer-steps').innerHTML=(selection.route==='type'?typeStep+'<span>→</span>'+topicStep:topicStep+'<span>→</span>'+typeStep);
-$('#trainer-step-type').onclick=()=>{selection.type=null;if(selection.route==='type')selection.topic=null;taskTrainerPage()};$('#trainer-step-topic').onclick=()=>{selection.topic=null;if(selection.route==='topic')selection.type=null;taskTrainerPage()};
-const content=$('#trainer-content');
-function typePicker(){content.innerHTML=`<h2 class="trainer-step-title">${tr('Выбери тип задания','Choose a task type')}</h2>${selection.topic?`<p class="feature-note">${esc(trainerTopicLabel(selection.topic))}</p>`:''}${ogeSections.map(([id,ru,en])=>`<section class="trainer-group"><h3>${tr(ru,en)}</h3>${ogeTaskTypes.filter(t=>t.section===id).map(t=>{const count=availableTrainerExercises(t.id,selection.topic).length;return `<button class="trainer-choice" data-exam-type="${t.id}"><span class="trainer-choice-body"><strong>${esc(trainerTypeLabel(t))}</strong><small>${esc(trainerTypeRange(t))}</small><span>${esc(tr(t.descriptionRu,t.descriptionEn))}</span></span><span class="trainer-availability ${count?'available':''}">${count?tr('Упражнений: ','Exercises: ')+count:tr('Пока нет материалов','No materials yet')}</span></button>`}).join('')}</section>`).join('')}`;document.querySelectorAll('[data-exam-type]').forEach(b=>b.onclick=()=>chooseType(b.dataset.examType))}
-function topicPicker(){const topics=['all',...vocabulary.map(c=>String(c.topicNumber))];content.innerHTML=`<h2 class="trainer-step-title">${tr('Выбери тему','Choose a topic')}</h2>${selectedType?`<p class="feature-note">${esc(trainerTypeLabel(selectedType))}<br>${esc(trainerTypeRange(selectedType))}</p>`:''}<div class="trainer-topic-list">${topics.map(topic=>{const count=availableTrainerExercises(selection.type,topic).length;return `<button class="trainer-topic-choice" data-trainer-topic="${topic}"><span>${esc(trainerTopicLabel(topic))}</span><small>${count?tr('Упражнений: ','Exercises: ')+count:tr('Пока нет материалов','No materials yet')}</small><span aria-hidden="true">→</span></button>`}).join('')}</div>`;document.querySelectorAll('[data-trainer-topic]').forEach(b=>b.onclick=()=>chooseTopic(b.dataset.trainerTopic))}
-if(selection.type&&selection.topic){const exercises=availableTrainerExercises(selection.type,selection.topic);content.innerHTML=`<div class="trainer-result-heading"><span class="status-label">${esc(trainerTypeRange(selectedType))}</span><h2>${esc(trainerTypeLabel(selectedType))}</h2><p>${esc(trainerTopicLabel(selection.topic))}</p><p class="feature-note">${esc(tr(selectedType.descriptionRu,selectedType.descriptionEn))}</p></div>${exercises.length?`<div id="task-library" class="topic-list">${topicCards(exercises.map(x=>x.chapter))}</div>`:`<div class="empty-state" id="trainer-no-materials"><h2>${tr('Материалы для этого сочетания пока не добавлены','No exercises for this combination yet')}</h2><p>${tr('Можно выбрать другую тему или тип задания. Аудиозадания появятся вместе с записями; письмо и говорение — с материалами и проверкой преподавателя.','Choose another topic or task type. Listening tasks need recordings; writing and speaking need materials and teacher assessment.')}</p></div>`}<div class="trainer-result-actions"><button class="button light" id="trainer-change-type">${tr('Другой тип задания','Change task type')}</button><button class="button light" id="trainer-change-topic">${tr('Другая тема','Change topic')}</button></div>`;bindTopics();
-$('#trainer-change-type').onclick=()=>{selection.type=null;taskTrainerPage()};$('#trainer-change-topic').onclick=()=>{selection.topic=null;taskTrainerPage()}}
-else if(selection.route==='type'?!selection.type:!!selection.topic)typePicker();else topicPicker();translateInterface()}
+const trainerPageSize=10;
+function taskTrainerPage(selection={route:'type',type:null,topic:null,page:0},forms=new Map()){
+ const {route,type,topic,page}=selection;
+ const selectedType=ogeTaskTypes.find(t=>t.id===type);
+ const picking=selection.picking;
+ const exercise=type&&!picking;
+ const root=$('#secondary-view');
+ const back=`<button type="button" class="task-back" aria-label="${tr('Назад','Back')}">←</button>`;
+ const themes=exercise?`<button class="button light" id="task-themes">${tr('Задание по темам','Task by topic')}<span aria-hidden="true">→</span></button>`:'';
+ const title=type?trainerTypeLabel(selectedType):topic?trainerTopicLabel(topic):'';
+ root.innerHTML=title?
+  `<header class="task-head">${back}<h1 tabindex="-1">${esc(title)}</h1>${themes}</header><div id="trainer-content"></div>`:
+  `<div class="trainer-routes" role="group" aria-label="${tr('Режим тренировки','Practice mode')}">
+   ${['type','topic'].map(id=>`<button class="button ${route===id?'dark':'light'}" id="trainer-by-${id}" aria-pressed="${route===id}">${id==='type'?tr('По типу задания','By task type'):tr('По теме','By topic')}</button>`).join('')}
+  </div><div id="trainer-content"></div>`;
+ const content=$('#trainer-content');
+ function go(next){
+   root.querySelectorAll('audio').forEach(player=>player.pause());
+   taskTrainerPage(next,forms);
+   root.querySelector('h1, [aria-pressed=true]')?.focus({preventScroll:true});
+   window.scrollTo(0,0);
+   $('#main-content').scrollTop=0;
+ }
+ function home(route){go({route,type:null,topic:null,page:0})}
+ if(!title){
+   $('#trainer-by-type').onclick=()=>home('type');
+   $('#trainer-by-topic').onclick=()=>home('topic');
+ }else root.querySelector('.task-back').onclick=()=>{
+   if(picking)go({...selection,picking:false});
+   else if(type&&route==='topic')go({route,topic,type:null,page:0});
+   else if(type&&topic)go({...selection,picking:true});
+   else home(route);
+ };
+ const chooseType=id=>go({...selection,type:id,page:0});
+ const chooseTopic=id=>go({...selection,topic:id,picking:false,page:0});
+function typePicker(){content.innerHTML=`<h2 class="trainer-step-title">${tr('Выбери тип задания','Choose a task type')}</h2>${ogeSections.map(([id,ru,en])=>`<section class="trainer-group"><h3>${tr(ru,en)}</h3>${ogeTaskTypes.filter(t=>t.section===id).map(t=>{const count=trainerCount(t.id,selection.topic);return `<button class="trainer-choice" data-exam-type="${t.id}"><span class="trainer-choice-body"><strong>${esc(trainerTypeLabel(t))}</strong><small>${esc(trainerTypeRange(t))}</small><span>${esc(tr(t.descriptionRu,t.descriptionEn))}</span></span><span class="trainer-availability ${count?'available':''}">${count?tr('Упражнений: ','Exercises: ')+count:tr('Пока нет материалов','No materials yet')}</span></button>`}).join('')}</section>`).join('')}`;document.querySelectorAll('[data-exam-type]').forEach(b=>b.onclick=()=>chooseType(b.dataset.examType))}
+function topicPicker(){const topics=vocabulary.map(c=>String(c.topicNumber));content.innerHTML=`<h2 class="trainer-step-title">${tr('Выбери тему','Choose a topic')}</h2><div class="trainer-topic-list">${topics.map(topic=>{const count=trainerCount(selection.type,topic);return `<button class="trainer-topic-choice" data-trainer-topic="${topic}"><span>${esc(trainerTopicLabel(topic))}</span><small>${count?tr('Упражнений: ','Exercises: ')+count:tr('Пока нет материалов','No materials yet')}</small><span aria-hidden="true">→</span></button>`}).join('')}</div>`;document.querySelectorAll('[data-trainer-topic]').forEach(b=>b.onclick=()=>chooseTopic(b.dataset.trainerTopic))}
+ if(exercise){
+   $('#task-themes').onclick=()=>go({...selection,picking:true});
+   const entries=[...bankFor(type,topic),...availableTrainerExercises(type,topic).map(trainerChapter)];
+   const start=page*trainerPageSize;
+   const pages=Math.ceil(entries.length/trainerPageSize);
+   content.innerHTML=`${topic?`<button class="text-button" id="clear-topic">${esc(trainerTopicLabel(topic))} ×</button>`:''}
+    <p class="feature-note">${esc(tr(selectedType.descriptionRu,selectedType.descriptionEn))}</p>
+    <div class="bank"></div>`;
+   if(topic)$('#clear-topic').onclick=()=>go({route:'type',type,topic:null,page:0});
+   if(!entries.length){
+     content.insertAdjacentHTML('beforeend',`<p id="trainer-no-materials">${tr('Для этого выбора пока нет заданий.','No tasks for this selection yet.')}</p>`);
+   }
+   entries.slice(start,start+trainerPageSize).forEach((entry,i)=>renderTask(content.querySelector('.bank'),entry,start+i+1,forms));
+   if(pages>1){
+     const nav=document.createElement('nav');
+     nav.className='task-pages';
+     nav.setAttribute('aria-label',tr('Страницы заданий','Task pages'));
+     for(let i=0;i<pages;i++){
+       const b=document.createElement('button');
+       b.className='button '+(i===page?'dark':'light');
+       b.textContent=i+1;
+       if(i===page)b.setAttribute('aria-current','page');
+       else b.onclick=()=>go({...selection,page:i});
+       nav.append(b);
+     }
+     content.append(nav);
+   }
+ }else if(picking||route==='topic'&&!topic)topicPicker();
+ else typePicker();
+ translateInterface();
+}
